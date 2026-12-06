@@ -1,347 +1,1872 @@
+"use strict";
 
-/*
-  Christian Ybañez portfolio interactions.
-  Keep project details here so case studies can be updated in one place.
-  Add genuine repository or prototype URLs to a project's links array when available.
-*/
-const projectData = {
-  evote: {
-    title: "E-VOTE",
-    category: "MOBILE APPLICATION / SCHOOL VOTING",
-    images: ["images/evote-1.jpg", "images/evote-2.jpg", "images/evote-3.jpg", "images/evote-4.jpg"],
-    overview: "A mobile voting system designed for school elections and voting events. It gives students a digital way to vote while providing tools for administrators to manage election activities.",
-    goal: "Make school voting activities easier to carry out through a mobile experience, with dedicated tools for the people managing an election.",
-    contribution: "I contributed to the interface, the voting flow, and the database structure, alongside other parts of the application.",
-    focus: "Keeping the voting steps understandable and organizing the information needed for elections, candidates, and results.",
-    next: "I'd like to keep improving the user experience and strengthen testing around different voting scenarios.",
-    highlights: ["Digital student voting flow", "Election and candidate management", "Voting results", "Mobile interface and database work"],
-    technologies: ["Dart", "Flutter", "Firebase", "Firestore", "Mobile Development"],
-    links: []
-  },
-  cafe: {
-    title: "Kaventra Café",
-    category: "UI/UX DESIGN / WEBSITE CONCEPT",
-    images: ["images/cafe-1.jpg", "images/cafe-2.jpg", "images/cafe-3.jpg"],
-    overview: "A café website concept where I explored what a clean, welcoming online experience could look like through design and prototyping.",
-    goal: "Create a simple, appealing website concept that fits a café's visual identity and feels easy to navigate.",
-    contribution: "I designed the page layout, visual style, interface elements, and an interactive prototype in Figma.",
-    focus: "Typography, spacing, layout consistency, and the way different parts of the interface work together.",
-    next: "I'd like to test the prototype with users and explore how the design would translate into a responsive website.",
-    highlights: ["Website layout concept", "Figma interface design", "Typography and visual styling", "Interactive prototype"],
-    technologies: ["Figma", "UI/UX Design", "Web Design", "Prototyping"],
-    links: []
-  },
-  database: {
-    title: "Student Database",
-    category: "DATABASE DESIGN / DATA ORGANIZATION",
-    images: ["images/database-1.jpg", "images/database-2.jpg"],
-    overview: "A database project built around organizing student information and the records connected to it.",
-    goal: "Keep student-related information structured so the relationships between different records are easier to understand.",
-    contribution: "I worked on the database structure, entity relationships, and the way the information was organized.",
-    focus: "Thinking through how data connects before building the database structure, rather than keeping everything in one place.",
-    next: "I'd like to expand the documentation with sample queries and more examples of how the database is used.",
-    highlights: ["Student information organization", "Database tables and relationships", "Entity-relationship design", "SQL-based data structure"],
-    technologies: ["SQL", "Database Design", "ERD", "Data Management"],
-    links: []
-  },
-  portfolio: {
-    title: "Portfolio Website",
-    category: "FRONT-END DEVELOPMENT / PERSONAL WEBSITE",
-    images: ["images/portfolio-1.jpg", "images/portfolio-2.jpg"],
-    overview: "The site you're browsing now. I built it to bring my projects, interests, and technical skills into one easy-to-explore place.",
-    goal: "Create a personal website that clearly presents who I am and gives visitors a closer look at the work I've done.",
-    contribution: "I designed and developed the site using HTML, CSS, and JavaScript, including the project cards, gallery, and responsive layout.",
-    focus: "Readable content, consistent styling, mobile-friendly layouts, and keyboard-friendly interactions.",
-    next: "I'll continue refining the case studies and testing accessibility and performance as the site grows.",
-    highlights: ["Responsive layouts", "Project case-study gallery", "Mobile navigation", "Accessible dialog behavior and theme toggle"],
-    technologies: ["HTML", "CSS", "JavaScript", "Responsive Design"],
-    links: []
-  }
+/* =========================================
+   GLOBAL HELPERS
+========================================= */
+
+const $ = id => document.getElementById(id);
+
+const make = (tag, className, text) => {
+
+    const element = document.createElement(tag);
+
+    if (className) {
+        element.className = className;
+    }
+
+    if (text !== undefined) {
+        element.textContent = text;
+    }
+
+    return element;
+
 };
 
-/* Project filters: categories and clickable skills */
-const projectCards = [...document.querySelectorAll(".project-card")];
-const filterButtons = [...document.querySelectorAll(".filter-button")];
-const filterStatus = document.getElementById("filterStatus");
-const emptyProjects = document.getElementById("emptyProjects");
+const normalize = value =>
+    String(value ?? "").toLowerCase().trim();
 
-function filterProjects(type, value = "all") {
-  const normalized = value.toLowerCase();
-  let visibleCount = 0;
+const motion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+);
 
-  projectCards.forEach((card) => {
-    const matches = type === "skill"
-      ? card.dataset.tech.split(",").some((tech) => tech.trim() === normalized)
-      : normalized === "all" || card.dataset.category === normalized;
+const behavior = () =>
+    motion.matches ? "auto" : "smooth";
 
-    card.hidden = !matches;
-    if (matches) visibleCount += 1;
-  });
 
-  filterButtons.forEach((button) => {
-    const active = type === "category" && button.dataset.filter === normalized;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
+/* =========================================
+   SAFE URL HANDLING
+========================================= */
 
-  if (type === "skill") {
-    filterStatus.textContent = `${visibleCount} project${visibleCount === 1 ? "" : "s"} using ${value}`;
-  } else if (normalized === "all") {
-    filterStatus.textContent = `Showing all ${visibleCount} projects`;
-  } else {
-    filterStatus.textContent = `${visibleCount} ${value} project${visibleCount === 1 ? "" : "s"}`;
-  }
+function safeURL(value) {
 
-  const selectedSkill = type === "skill";
-  document.querySelectorAll(".skill-chip").forEach((button) => {
-    button.setAttribute("aria-pressed", String(selectedSkill && button.dataset.skill.toLowerCase() === normalized));
-  });
+    if (typeof value !== "string" || !value.trim()) {
+        return null;
+    }
 
-  if (visibleCount === 0) {
-    document.getElementById("emptyProjectsTitle").textContent = "No matching featured project yet";
-    document.getElementById("emptyProjectsMessage").textContent = selectedSkill
-      ? `I haven't featured a project using ${value} here yet. You can still explore my other work.`
-      : "Try another category or view all of my projects.";
-  }
-  emptyProjects.hidden = visibleCount !== 0;
+    try {
+
+        const url = new URL(value, document.baseURI);
+
+        const allowed =
+            ["http:", "https:"].includes(url.protocol) ||
+            (
+                location.protocol === "file:" &&
+                url.protocol === "file:"
+            );
+
+        return allowed ? url.href : null;
+
+    } catch {
+
+        return null;
+
+    }
+
 }
 
-filterButtons.forEach((button) => {
-  button.addEventListener("click", () => filterProjects("category", button.dataset.filter));
-});
 
-document.querySelectorAll(".skill-chip").forEach((button) => {
-  button.addEventListener("click", () => {
-    filterProjects("skill", button.dataset.skill);
-    document.getElementById("projects").scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+/* =========================================
+   PAGE LOADING INDICATOR
+========================================= */
+
+const pageLoader = $("pageLoader");
+
+function hideLoader() {
+
+    if (pageLoader) {
+        pageLoader.hidden = true;
+    }
+
+}
+
+if (pageLoader) {
+
+    pageLoader.hidden = false;
+
+    window.addEventListener(
+        "load",
+        hideLoader,
+        { once: true }
+    );
+
+    setTimeout(hideLoader, 4000);
+
+}
+
+
+/* =========================================
+   REMOVE UNUSED CONTACT FORM
+========================================= */
+
+const contactForm = $("contactForm");
+
+if (contactForm) {
+    contactForm.hidden = true;
+}
+
+
+/* =========================================
+   REMOVE UNUSED PROJECT SLIDESHOW
+========================================= */
+
+const unusedProjectModal = $("projectModal");
+
+if (unusedProjectModal) {
+    unusedProjectModal.remove();
+}
+
+
+/* =========================================
+   PROJECT ELEMENTS
+========================================= */
+
+const projectsGrid = $("projectsGrid");
+
+const projectSearch = $("projectSearch");
+
+const filterStatus = $("filterStatus");
+
+const emptyProjects = $("emptyProjects");
+
+const filterButtons = [
+    ...document.querySelectorAll(".filter-button")
+];
+
+const skillButtons = [
+    ...document.querySelectorAll(".skill-chip")
+];
+
+const projectCards = new Map();
+
+let filterType = "category";
+
+let filterValue = "all";
+
+
+/* =========================================
+   UPDATE PROJECT SECTION DESCRIPTION
+========================================= */
+
+const projectSummary = document.querySelector(
+    "#projects .section-summary"
+);
+
+if (projectSummary) {
+
+    projectSummary.textContent =
+        "A collection of my academic and personal projects, including my roles and contributions.";
+
+}
+
+
+/* =========================================
+   CREATE PROJECT INFORMATION
+========================================= */
+
+function createProjectInformation(label, value) {
+
+    const container = make("div");
+
+    container.style.marginTop = "18px";
+
+    const heading = make(
+        "h4",
+        "",
+        label
+    );
+
+    heading.style.margin = "0 0 5px";
+
+    heading.style.color = "var(--accent)";
+
+    heading.style.fontSize = ".75rem";
+
+    heading.style.fontWeight = "800";
+
+    heading.style.letterSpacing = ".08em";
+
+    heading.style.textTransform = "uppercase";
+
+    const content = make(
+        "p",
+        "",
+        value || "Details to be added."
+    );
+
+    content.style.margin = "0";
+
+    content.style.color = "var(--muted)";
+
+    content.style.fontSize = ".92rem";
+
+    container.append(
+        heading,
+        content
+    );
+
+    return container;
+
+}
+
+
+/* =========================================
+   AUTOMATIC TEXT-ONLY PROJECT CARDS
+========================================= */
+
+function createProjectCards() {
+
+    if (!projectsGrid) {
+        return;
+    }
+
+    projectsGrid.replaceChildren();
+
+    projectCards.clear();
+
+    projectData.forEach(project => {
+
+        const card = make(
+            "article",
+            "project-card"
+        );
+
+        card.dataset.projectId = project.id;
+
+        card.dataset.category = project.category;
+
+        const body = make(
+            "div",
+            "project-body"
+        );
+
+
+        /* PROJECT TITLE */
+
+        const title = make(
+            "h3",
+            "",
+            project.title
+        );
+
+        title.style.marginTop = "0";
+
+
+        /* PROJECT DESCRIPTION */
+
+        const description = make(
+            "p",
+            "",
+            project.description
+        );
+
+        description.style.minHeight = "0";
+
+        description.style.marginBottom = "18px";
+
+
+        /* DIVIDER */
+
+        const divider = make("hr");
+
+        divider.style.border = "0";
+
+        divider.style.borderTop =
+            "1px solid var(--border)";
+
+        divider.style.margin = "20px 0";
+
+
+        /* PROJECT ROLE */
+
+        const role = createProjectInformation(
+
+            "My Role",
+
+            project.role
+
+        );
+
+
+        /* PROJECT CONTRIBUTION */
+
+        const contribution = createProjectInformation(
+
+            "My Contribution",
+
+            project.contribution
+
+        );
+
+
+        /* BUILD PROJECT CARD */
+
+        body.append(
+
+            title,
+
+            description,
+
+            divider,
+
+            role,
+
+            contribution
+
+        );
+
+        card.append(body);
+
+        projectsGrid.append(card);
+
+        projectCards.set(project.id, {
+
+            project,
+
+            card
+
+        });
+
     });
-  });
+
+}
+
+
+/* =========================================
+   PROJECT SEARCH AND FILTERING
+========================================= */
+
+function applyFilters() {
+
+    const query = normalize(
+        projectSearch?.value
+    );
+
+    let visibleCount = 0;
+
+    for (const { project, card } of projectCards.values()) {
+
+        const technologies = (
+            project.technologies || []
+        ).map(normalize);
+
+
+        /* CATEGORY AND SKILL FILTER */
+
+        const matchesFilter =
+
+            filterType === "skill"
+
+                ? technologies.includes(
+                    normalize(filterValue)
+                )
+
+                : filterValue === "all" ||
+
+                  normalize(project.category) ===
+                    normalize(filterValue);
+
+
+        /* SEARCHABLE PROJECT INFORMATION */
+
+        const searchableText = normalize([
+
+            project.title,
+
+            project.description,
+
+            project.role,
+
+            project.contribution,
+
+            project.category,
+
+            ...technologies
+
+        ].join(" "));
+
+        const matchesSearch = query
+
+            .split(/\s+/)
+
+            .every(word =>
+                searchableText.includes(word)
+            );
+
+        card.hidden = !(
+            matchesFilter && matchesSearch
+        );
+
+        if (!card.hidden) {
+            visibleCount++;
+        }
+
+    }
+
+
+    /* UPDATE CATEGORY BUTTONS */
+
+    filterButtons.forEach(button => {
+
+        const active =
+
+            filterType === "category" &&
+
+            button.dataset.filter === filterValue;
+
+        button.classList.toggle(
+            "active",
+            active
+        );
+
+        button.setAttribute(
+            "aria-pressed",
+            String(active)
+        );
+
+    });
+
+
+    /* UPDATE TECHNICAL SKILL BUTTONS */
+
+    skillButtons.forEach(button => {
+
+        const active =
+
+            filterType === "skill" &&
+
+            normalize(button.dataset.skill) ===
+                normalize(filterValue);
+
+        button.setAttribute(
+            "aria-pressed",
+            String(active)
+        );
+
+    });
+
+
+    /* PROJECT COUNTER */
+
+    const projectLabel =
+
+        `${visibleCount} ${
+            visibleCount === 1
+                ? "project"
+                : "projects"
+        }`;
+
+    if (filterStatus) {
+
+        if (query) {
+
+            filterStatus.textContent =
+                `${projectLabel} matching "${projectSearch.value.trim()}"`;
+
+        } else if (filterType === "skill") {
+
+            filterStatus.textContent =
+                `${projectLabel} using ${filterValue}`;
+
+        } else if (filterValue === "all") {
+
+            filterStatus.textContent =
+                `Showing all ${projectLabel}`;
+
+        } else {
+
+            filterStatus.textContent =
+                `${projectLabel} in ${filterValue}`;
+
+        }
+
+    }
+
+
+    /* NO PROJECTS FOUND */
+
+    if (emptyProjects) {
+
+        emptyProjects.hidden =
+            visibleCount !== 0;
+
+        const emptyTitle = $("emptyProjectsTitle");
+
+        const emptyMessage = $("emptyProjectsMessage");
+
+        if (emptyTitle) {
+
+            emptyTitle.textContent =
+                "No matching project found";
+
+        }
+
+        if (emptyMessage) {
+
+            emptyMessage.textContent =
+
+                filterType === "skill" && !query
+
+                    ? `I haven't featured a project using ${filterValue} yet.`
+
+                    : "Try another search or category.";
+
+        }
+
+    }
+
+}
+
+
+/* =========================================
+   CATEGORY FILTER BUTTONS
+========================================= */
+
+filterButtons.forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        filterType = "category";
+
+        filterValue = button.dataset.filter;
+
+        applyFilters();
+
+    });
+
 });
 
-document.getElementById("resetFilter").addEventListener("click", () => filterProjects("category", "all"));
 
-/* Project dialog */
-const modal = document.getElementById("projectModal");
-const modalPanel = modal.querySelector(".modal-panel");
-const modalImage = document.getElementById("modalImage");
-const galleryFallback = document.getElementById("galleryFallback");
-const galleryDots = document.getElementById("galleryDots");
-const galleryCount = document.getElementById("galleryCount");
-const closeModalButton = document.getElementById("closeModal");
-const galleryPrev = document.getElementById("galleryPrev");
-const galleryNext = document.getElementById("galleryNext");
-const pageRegions = [document.querySelector(".site-header"), document.getElementById("main"), document.querySelector(".footer"), document.getElementById("backToTop")];
-let activeProject = null;
-let activeImageIndex = 0;
-let returnFocusTo = null;
+/* =========================================
+   TECHNICAL SKILL ICONS
+========================================= */
 
-function fillText(id, value) {
-  document.getElementById(id).textContent = value;
-}
+const skillIcons = {
 
-function fillTags(id, values) {
-  const container = document.getElementById(id);
-  container.replaceChildren();
-  values.forEach((value) => {
-    const tag = document.createElement("span");
-    tag.textContent = value;
-    container.appendChild(tag);
-  });
-}
+    "python": "python",
 
-function fillHighlights(items) {
-  const list = document.getElementById("modalHighlights");
-  list.replaceChildren();
-  items.forEach((item) => {
-    const entry = document.createElement("li");
-    entry.textContent = item;
-    list.appendChild(entry);
-  });
-}
+    "java": "java",
 
-function fillResourceLinks(links) {
-  const container = document.getElementById("projectResources");
-  container.replaceChildren();
-  links.forEach(({ label, url }) => {
-    if (typeof url !== "string" || !/^https:\/\//i.test(url)) return;
-    const link = document.createElement("a");
-    link.href = url;
-    link.textContent = `${label} ↗`;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    container.appendChild(link);
-  });
-}
+    "javascript": "javascript",
 
-function updateGallery() {
-  if (!activeProject || !activeProject.images.length) return;
-  const filename = activeProject.images[activeImageIndex];
-  galleryFallback.hidden = true;
-  modalImage.hidden = false;
-  modalImage.alt = `${activeProject.title}, screenshot ${activeImageIndex + 1} of ${activeProject.images.length}`;
-  modalImage.src = filename;
-  galleryCount.textContent = `${activeImageIndex + 1} / ${activeProject.images.length}`;
-  [...galleryDots.children].forEach((dot, index) => {
-    const selected = index === activeImageIndex;
-    dot.classList.toggle("active", selected);
-    dot.setAttribute("aria-current", String(selected));
-  });
-}
+    "c++": "cplusplus",
 
-function moveGallery(direction) {
-  if (!activeProject || activeProject.images.length < 2) return;
-  activeImageIndex = (activeImageIndex + direction + activeProject.images.length) % activeProject.images.length;
-  updateGallery();
-}
+    "dart": "dart",
 
-function showProject(projectKey) {
-  const project = projectData[projectKey];
-  if (!project) return;
-  returnFocusTo = document.activeElement;
-  activeProject = project;
-  activeImageIndex = 0;
-  fillText("modalCategory", project.category);
-  fillText("modalTitle", project.title);
-  fillText("modalOverview", project.overview);
-  fillText("modalGoal", project.goal);
-  fillText("modalContribution", project.contribution);
-  fillText("modalFocus", project.focus);
-  fillText("modalNext", project.next);
-  fillHighlights(project.highlights);
-  fillTags("modalTech", project.technologies);
-  fillResourceLinks(project.links);
+    "sql": "sql",
 
-  galleryDots.replaceChildren();
-  project.images.forEach((_, index) => {
-    const dot = document.createElement("button");
-    dot.type = "button";
-    dot.setAttribute("aria-label", `Show screenshot ${index + 1} of ${project.images.length}`);
-    dot.addEventListener("click", () => { activeImageIndex = index; updateGallery(); });
-    galleryDots.appendChild(dot);
-  });
-  const multipleImages = project.images.length > 1;
-  galleryPrev.hidden = !multipleImages;
-  galleryNext.hidden = !multipleImages;
-  galleryDots.hidden = !multipleImages;
-  updateGallery();
+    "flutter": "flutter",
 
-  modal.hidden = false;
-  document.body.classList.add("modal-open");
-  pageRegions.forEach((region) => { region.inert = true; });
-  modalPanel.scrollTop = 0;
-  closeModalButton.focus();
-}
+    "mysql": "mysql",
 
-function closeProject() {
-  if (modal.hidden) return;
-  modal.hidden = true;
-  document.body.classList.remove("modal-open");
-  pageRegions.forEach((region) => { region.inert = false; });
-  activeProject = null;
-  activeImageIndex = 0;
-  modalImage.removeAttribute("src");
-  if (returnFocusTo && returnFocusTo.isConnected) returnFocusTo.focus();
-  returnFocusTo = null;
-}
+    "firebase": "firebase",
 
-document.querySelectorAll(".project-trigger").forEach((button) => {
-  button.addEventListener("click", () => showProject(button.dataset.project));
-});
-closeModalButton.addEventListener("click", closeProject);
-galleryPrev.addEventListener("click", () => moveGallery(-1));
-galleryNext.addEventListener("click", () => moveGallery(1));
-modal.addEventListener("click", (event) => { if (event.target === modal) closeProject(); });
-modalImage.addEventListener("error", () => {
-  if (modal.hidden) return;
-  modalImage.hidden = true;
-  galleryFallback.hidden = false;
-  galleryFallback.textContent = "Screenshot not found. Add the image file to the images folder.";
+    "git": "git",
+
+    "github": "github",
+
+    "vs code": "vscode",
+
+    "android studio": "androidstudio",
+
+    "html": "html5",
+
+    "css": "css3",
+
+    "ui/ux": "design",
+
+    "responsive design": "responsive"
+
+};
+
+
+/* =========================================
+   CLICKABLE TECHNICAL SKILLS
+========================================= */
+
+skillButtons.forEach(button => {
+
+    const name = button.dataset.skill;
+
+    const iconName = skillIcons[normalize(name)];
+
+    const label = make(
+        "span",
+        "",
+        name
+    );
+
+    button.replaceChildren();
+
+    if (iconName) {
+
+        const icon = make(
+            "img",
+            "skill-logo"
+        );
+
+        icon.src =
+            `assets/icons/${iconName}.svg`;
+
+        icon.alt = "";
+
+        icon.width = 20;
+
+        icon.height = 20;
+
+        icon.loading = "lazy";
+
+        icon.addEventListener("error", () => {
+
+            icon.remove();
+
+        }, { once: true });
+
+        button.append(icon);
+
+    }
+
+    button.append(label);
+
+
+    /* ACCESSIBILITY */
+
+    button.setAttribute(
+
+        "aria-label",
+
+        `Show projects using ${name}`
+
+    );
+
+    button.setAttribute(
+
+        "aria-controls",
+
+        "projectsGrid"
+
+    );
+
+
+    /* FILTER RELATED PROJECTS */
+
+    button.addEventListener("click", () => {
+
+        filterType = "skill";
+
+        filterValue = name;
+
+        if (projectSearch) {
+
+            projectSearch.value = "";
+
+        }
+
+        applyFilters();
+
+        $("projects")?.scrollIntoView({
+
+            behavior: behavior()
+
+        });
+
+    });
+
 });
 
-document.addEventListener("keydown", (event) => {
-  if (modal.hidden) return;
-  if (event.key === "Escape") { event.preventDefault(); closeProject(); return; }
-  if (event.key === "ArrowRight") { event.preventDefault(); moveGallery(1); return; }
-  if (event.key === "ArrowLeft") { event.preventDefault(); moveGallery(-1); return; }
-  if (event.key !== "Tab") return;
 
-  const focusable = [...modalPanel.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-    .filter((element) => !element.closest("[hidden]") && !element.hidden);
-  if (!focusable.length) { event.preventDefault(); modalPanel.focus(); return; }
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-});
+/* =========================================
+   SEARCH BAR EVENTS
+========================================= */
 
-/* Mobile navigation */
-const menuToggle = document.getElementById("menuToggle");
-const navLinks = document.getElementById("navLinks");
-function closeMenu() {
-  navLinks.classList.remove("is-open");
-  menuToggle.setAttribute("aria-expanded", "false");
-  menuToggle.setAttribute("aria-label", "Open navigation menu");
-  menuToggle.querySelector("span").textContent = "☰";
+projectSearch?.addEventListener(
+
+    "input",
+
+    applyFilters
+
+);
+
+
+$("clearSearch")?.addEventListener(
+
+    "click",
+
+    () => {
+
+        if (projectSearch) {
+
+            projectSearch.value = "";
+
+            projectSearch.focus();
+
+        }
+
+        applyFilters();
+
+    }
+
+);
+
+
+$("resetFilter")?.addEventListener(
+
+    "click",
+
+    () => {
+
+        filterType = "category";
+
+        filterValue = "all";
+
+        if (projectSearch) {
+
+            projectSearch.value = "";
+
+            projectSearch.focus();
+
+        }
+
+        applyFilters();
+
+    }
+
+);
+
+
+/* =========================================
+   INITIALIZE FEATURED PROJECTS
+========================================= */
+
+createProjectCards();
+
+applyFilters();
+
+
+/* =========================================
+   AUTOMATIC PROJECT EXPERIENCE
+========================================= */
+
+/* =========================================
+   AUTOMATIC PROJECT EXPERIENCE
+========================================= */
+
+function updateProjectExperience() {
+
+    const experiencePanel = document.querySelector(
+        "#experience .experience-grid > article:first-child"
+    );
+
+    if (!experiencePanel) {
+        return;
+    }
+
+    experiencePanel.querySelectorAll(
+        ".timeline-entry"
+    ).forEach(entry => entry.remove());
+
+    const note = experiencePanel.querySelector(
+        ".experience-note"
+    );
+
+    projectData.forEach(project => {
+
+        const entry = make(
+            "div",
+            "timeline-entry"
+        );
+
+        const category = project.id === "portfolio"
+
+            ? "Website · Personal"
+
+            : "Web & Mobile Application · Academic Project";
+
+        const type = make(
+            "span",
+            "timeline-year",
+            category
+        );
+
+        const details = make("div");
+
+        details.append(
+
+            make(
+                "strong",
+                "",
+                project.title
+            ),
+
+            make(
+                "p",
+                "",
+                project.role
+            )
+
+        );
+
+        entry.append(
+            type,
+            details
+        );
+
+        experiencePanel.insertBefore(
+            entry,
+            note || null
+        );
+
+    });
+
 }
-menuToggle.addEventListener("click", () => {
-  const isOpen = navLinks.classList.toggle("is-open");
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
-  menuToggle.setAttribute("aria-label", isOpen ? "Close navigation menu" : "Open navigation menu");
-  menuToggle.querySelector("span").textContent = isOpen ? "×" : "☰";
-});
-navLinks.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && navLinks.classList.contains("is-open")) { closeMenu(); menuToggle.focus(); }
-});
-window.addEventListener("resize", () => { if (window.innerWidth > 1120) closeMenu(); });
 
-/* Light/dark theme, with saved preference when storage is available */
-const themeToggle = document.getElementById("themeToggle");
+updateProjectExperience();
+
+
+/* =========================================
+   CERTIFICATION ELEMENTS
+========================================= */
+
+const certificateDialog = $("certificateDialog");
+
+const certificateGrid = $("certificateGrid");
+
+let certificateTrigger = null;
+
+
+/* =========================================
+   GENERATE CERTIFICATE CARDS
+========================================= */
+
+function renderCertificates() {
+
+    if (!certificateGrid) {
+        return;
+    }
+
+    certificateGrid.replaceChildren();
+
+    certificateData.forEach(cert => {
+
+        const url = safeURL(cert.file);
+
+        if (!url || !cert.title) {
+            return;
+        }
+
+        const card = make(
+            "article",
+            "panel certificate-card"
+        );
+
+        const isPDF =
+            /\.pdf(?:[?#]|$)/i.test(url);
+
+
+        /* CERTIFICATE PREVIEW IMAGE */
+
+        if (isPDF) {
+
+            card.append(
+
+                make(
+
+                    "div",
+
+                    "certificate-pdf-label",
+
+                    "PDF Certificate"
+
+                )
+
+            );
+
+        } else {
+
+            const image = make(
+
+                "img",
+
+                "certificate-cover"
+
+            );
+
+            image.src = url;
+
+            image.alt = cert.title;
+
+            image.loading = "lazy";
+
+            image.decoding = "async";
+
+            image.addEventListener("error", () => {
+
+                image.hidden = true;
+
+            }, { once: true });
+
+            card.append(image);
+
+        }
+
+
+        /* CERTIFICATE INFORMATION */
+
+        const title = make(
+            "h3",
+            "",
+            cert.title
+        );
+
+        const information = make(
+
+            "p",
+
+            "",
+
+            [cert.issuer, cert.date]
+                .filter(Boolean)
+                .join(" · ")
+
+        );
+
+
+        /* PREVIEW BUTTON */
+
+        const button = make(
+
+            "button",
+
+            "button button-secondary",
+
+            "Preview certificate ↗"
+
+        );
+
+        button.type = "button";
+
+        button.setAttribute(
+            "aria-haspopup",
+            "dialog"
+        );
+
+        button.addEventListener("click", () => {
+
+            openCertificate(
+                cert,
+                url,
+                button
+            );
+
+        });
+
+        card.append(
+
+            title,
+
+            information,
+
+            button
+
+        );
+
+        certificateGrid.append(card);
+
+    });
+
+    const hasCertificates =
+        certificateGrid.children.length > 0;
+
+    certificateGrid.hidden =
+        !hasCertificates;
+
+    if ($("certificateEmpty")) {
+
+        $("certificateEmpty").hidden =
+            hasCertificates;
+
+    }
+
+}
+
+
+/* =========================================
+   OPEN CERTIFICATE PREVIEW
+========================================= */
+
+function openCertificate(cert, url, button) {
+
+    if (!certificateDialog) {
+        return;
+    }
+
+    certificateTrigger = button;
+
+    $("certificateTitle").textContent =
+        cert.title;
+
+    $("certificateMeta").textContent =
+
+        [cert.issuer, cert.date]
+
+            .filter(Boolean)
+
+            .join(" · ");
+
+    $("certificateOpen").href = url;
+
+    $("certificateStatus").textContent = "";
+
+    const image = $("certificateImage");
+
+    const frame = $("certificatePdf");
+
+    const isPDF =
+        /\.pdf(?:[?#]|$)/i.test(url);
+
+    image.hidden = isPDF;
+
+    frame.hidden = !isPDF;
+
+    if (isPDF) {
+
+        image.removeAttribute("src");
+
+        frame.src = url;
+
+        $("certificateStatus").textContent =
+            "Use Open original if your browser cannot preview the PDF.";
+
+    } else {
+
+        frame.removeAttribute("src");
+
+        image.src = url;
+
+        image.alt = cert.title;
+
+    }
+
+    certificateDialog.showModal();
+
+    document.body.classList.add(
+        "modal-open"
+    );
+
+    $("closeCertificate")?.focus();
+
+}
+
+
+/* =========================================
+   CERTIFICATE PREVIEW EVENTS
+========================================= */
+
+$("certificateImage")?.addEventListener(
+
+    "error",
+
+    () => {
+
+        if (certificateDialog?.open) {
+
+            $("certificateImage").hidden = true;
+
+            $("certificateStatus").textContent =
+                "Certificate image unavailable.";
+
+        }
+
+    }
+
+);
+
+
+$("closeCertificate")?.addEventListener(
+
+    "click",
+
+    () => {
+
+        certificateDialog?.close();
+
+    }
+
+);
+
+
+certificateDialog?.addEventListener(
+
+    "click",
+
+    event => {
+
+        if (event.target === certificateDialog) {
+
+            certificateDialog.close();
+
+        }
+
+    }
+
+);
+
+
+certificateDialog?.addEventListener(
+
+    "close",
+
+    () => {
+
+        $("certificateImage")?.removeAttribute("src");
+
+        $("certificatePdf")?.removeAttribute("src");
+
+        document.body.classList.remove(
+            "modal-open"
+        );
+
+        if (certificateTrigger?.isConnected) {
+
+            certificateTrigger.focus();
+
+        }
+
+        certificateTrigger = null;
+
+    }
+
+);
+
+renderCertificates();
+
+
+/* =========================================
+   MOBILE NAVIGATION
+========================================= */
+
+const menuToggle = $("menuToggle");
+
+const nav = $("navLinks");
+
+const navLinks = [
+
+    ...document.querySelectorAll(
+        "#navLinks a[href^='#']"
+    )
+
+];
+
+const sections = navLinks
+
+    .map(link => $(link.hash.slice(1)))
+
+    .filter(Boolean);
+
+
+function setMenu(open) {
+
+    if (!menuToggle || !nav) {
+        return;
+    }
+
+    nav.classList.toggle(
+        "is-open",
+        open
+    );
+
+    menuToggle.setAttribute(
+
+        "aria-expanded",
+
+        String(open)
+
+    );
+
+    menuToggle.setAttribute(
+
+        "aria-label",
+
+        open
+
+            ? "Close navigation menu"
+
+            : "Open navigation menu"
+
+    );
+
+    const icon =
+        menuToggle.querySelector("span");
+
+    if (icon) {
+
+        icon.textContent =
+            open ? "×" : "☰";
+
+    }
+
+}
+
+
+/* MOBILE MENU BUTTON */
+
+menuToggle?.addEventListener(
+
+    "click",
+
+    () => {
+
+        setMenu(
+
+            !nav.classList.contains("is-open")
+
+        );
+
+    }
+
+);
+
+
+/* NAVIGATION LINKS */
+
+navLinks.forEach(link => {
+
+    link.addEventListener("click", () => {
+
+        setMenu(false);
+
+        if (
+
+            window.matchMedia(
+                "(max-width: 1120px)"
+            ).matches
+
+        ) {
+
+            $(link.hash.slice(1))?.focus({
+
+                preventScroll: true
+
+            });
+
+        }
+
+    });
+
+});
+
+
+sections.forEach(section => {
+
+    section.setAttribute(
+        "tabindex",
+        "-1"
+    );
+
+});
+
+
+/* CLOSE MENU USING ESCAPE */
+
+document.addEventListener(
+
+    "keydown",
+
+    event => {
+
+        if (
+
+            event.key === "Escape" &&
+
+            nav?.classList.contains("is-open") &&
+
+            !certificateDialog?.open
+
+        ) {
+
+            setMenu(false);
+
+            menuToggle?.focus();
+
+        }
+
+    }
+
+);
+
+
+/* CLOSE MENU WHEN CLICKING OUTSIDE */
+
+document.addEventListener(
+
+    "click",
+
+    event => {
+
+        if (
+
+            !event.target.closest(".site-header") &&
+
+            nav?.classList.contains("is-open")
+
+        ) {
+
+            setMenu(false);
+
+        }
+
+    }
+
+);
+
+
+/* CLOSE MENU ON DESKTOP */
+
+window.addEventListener(
+
+    "resize",
+
+    () => {
+
+        if (window.innerWidth > 1120) {
+
+            setMenu(false);
+
+        }
+
+    }
+
+);
+
+
+/* =========================================
+   SCROLL PROGRESS INDICATOR
+========================================= */
+
+let scrollPending = false;
+
+function updateScrollUI() {
+
+    scrollPending = false;
+
+    const maximum =
+
+        document.documentElement.scrollHeight -
+
+        window.innerHeight;
+
+    const progress =
+
+        maximum > 0
+
+            ? Math.min(
+
+                1,
+
+                Math.max(
+                    0,
+                    window.scrollY / maximum
+                )
+
+            )
+
+            : 0;
+
+    const scrollProgress = $("scrollProgress");
+
+    if (scrollProgress) {
+
+        scrollProgress.style.transform =
+            `scaleX(${progress})`;
+
+    }
+
+
+    /* BACK TO TOP BUTTON */
+
+    $("backToTop")?.classList.toggle(
+
+        "show",
+
+        window.scrollY > 450
+
+    );
+
+
+    /* ACTIVE NAVIGATION SECTION */
+
+    const headerHeight =
+
+        $("top")?.getBoundingClientRect().height || 0;
+
+    const marker =
+
+        headerHeight +
+
+        Math.min(
+            180,
+            window.innerHeight * .25
+        );
+
+    let active = sections[0];
+
+    for (const section of sections) {
+
+        if (
+
+            section.getBoundingClientRect().top <=
+                marker
+
+        ) {
+
+            active = section;
+
+        }
+
+    }
+
+    if (
+
+        maximum > 0 &&
+
+        window.scrollY >= maximum - 4
+
+    ) {
+
+        active =
+            sections[sections.length - 1];
+
+    }
+
+
+    /* HIGHLIGHT CURRENT NAVIGATION */
+
+    navLinks.forEach(link => {
+
+        const selected =
+
+            link.hash === `#${active?.id}`;
+
+        link.classList.toggle(
+            "active",
+            selected
+        );
+
+        if (selected) {
+
+            link.setAttribute(
+
+                "aria-current",
+
+                "location"
+
+            );
+
+        } else {
+
+            link.removeAttribute(
+                "aria-current"
+            );
+
+        }
+
+    });
+
+}
+
+
+/* OPTIMIZED SCROLL EVENTS */
+
+function requestScrollUpdate() {
+
+    if (scrollPending) {
+        return;
+    }
+
+    scrollPending = true;
+
+    requestAnimationFrame(
+        updateScrollUI
+    );
+
+}
+
+window.addEventListener(
+
+    "scroll",
+
+    requestScrollUpdate,
+
+    { passive: true }
+
+);
+
+window.addEventListener(
+
+    "resize",
+
+    requestScrollUpdate
+
+);
+
+if ("ResizeObserver" in window) {
+
+    new ResizeObserver(
+
+        requestScrollUpdate
+
+    ).observe(document.body);
+
+}
+
+updateScrollUI();
+
+
+/* =========================================
+   BACK TO TOP
+========================================= */
+
+$("backToTop")?.addEventListener(
+
+    "click",
+
+    () => {
+
+        window.scrollTo({
+
+            top: 0,
+
+            behavior: behavior()
+
+        });
+
+    }
+
+);
+
+
+/* =========================================
+   LIGHT AND DARK MODE
+========================================= */
+
+const themeToggle = $("themeToggle");
+
+const systemTheme = window.matchMedia(
+
+    "(prefers-color-scheme: dark)"
+
+);
+
 let storedTheme = null;
-try { storedTheme = localStorage.getItem("portfolio-theme"); } catch (_) { /* Storage is optional. */ }
+
+try {
+
+    storedTheme = localStorage.getItem(
+
+        "portfolio-theme"
+
+    );
+
+} catch {
+
+    storedTheme = null;
+
+}
+
+if (
+
+    !["light", "dark"].includes(storedTheme)
+
+) {
+
+    storedTheme = null;
+
+}
+
+
+/* APPLY THEME */
+
 function setTheme(theme) {
-  const dark = theme === "dark";
-  document.documentElement.dataset.theme = theme;
-  themeToggle.querySelector("span").textContent = dark ? "☀" : "☾";
-  themeToggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-  document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#101a18" : "#f7f8f5");
+
+    const dark =
+        theme === "dark";
+
+    document.documentElement.dataset.theme =
+        theme;
+
+    if (themeToggle) {
+
+        const icon =
+            themeToggle.querySelector("span");
+
+        if (icon) {
+
+            icon.textContent =
+                dark ? "☀" : "☾";
+
+        }
+
+        themeToggle.setAttribute(
+
+            "aria-label",
+
+            dark
+
+                ? "Switch to light theme"
+
+                : "Switch to dark theme"
+
+        );
+
+        themeToggle.setAttribute(
+
+            "aria-pressed",
+
+            String(dark)
+
+        );
+
+    }
+
+    const themeColor = document.querySelector(
+
+        'meta[name="theme-color"]'
+
+    );
+
+    if (themeColor) {
+
+        themeColor.content =
+
+            dark
+
+                ? "#101a18"
+
+                : "#f7f8f5";
+
+    }
+
 }
-setTheme(storedTheme === "dark" ? "dark" : "light");
-themeToggle.addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  setTheme(next);
-  try { localStorage.setItem("portfolio-theme", next); } catch (_) { /* Keep the current-session theme. */ }
-});
 
-/* Friendly fallback when a portrait or project screenshot is missing */
-const profilePhoto = document.getElementById("profilePhoto");
-function showMissingProfile() { profilePhoto.closest(".portrait-frame").classList.add("image-missing"); }
-profilePhoto.addEventListener("error", showMissingProfile);
-if (profilePhoto.complete && profilePhoto.naturalWidth === 0) showMissingProfile();
-document.querySelectorAll(".project-cover img").forEach((image) => {
-  const showFallback = () => image.closest(".project-cover").classList.add("image-missing");
-  image.addEventListener("error", showFallback);
-  if (image.complete && image.naturalWidth === 0) showFallback();
-});
 
-/* Show the résumé download only if the real PDF exists on the site */
-if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-  fetch("assets/resume.pdf", { method: "HEAD" })
-    .then((response) => {
-      if (!response.ok || !response.headers.get("content-type")?.includes("pdf")) return;
-      document.getElementById("resumeLink").hidden = false;
-      document.getElementById("resumeRequest").hidden = true;
-    })
-    .catch(() => { /* Keep the email request link if the file is unavailable. */ });
+/* INITIAL THEME */
+
+setTheme(
+
+    storedTheme ||
+
+    (
+        systemTheme.matches
+
+            ? "dark"
+
+            : "light"
+    )
+
+);
+
+
+/* MANUAL THEME TOGGLE */
+
+themeToggle?.addEventListener(
+
+    "click",
+
+    () => {
+
+        storedTheme =
+
+            document.documentElement.dataset.theme === "dark"
+
+                ? "light"
+
+                : "dark";
+
+        setTheme(storedTheme);
+
+        try {
+
+            localStorage.setItem(
+
+                "portfolio-theme",
+
+                storedTheme
+
+            );
+
+        } catch {
+
+            console.warn(
+                "Unable to save theme preference."
+            );
+
+        }
+
+    }
+
+);
+
+
+/* AUTOMATIC SYSTEM THEME */
+
+systemTheme.addEventListener?.(
+
+    "change",
+
+    event => {
+
+        if (!storedTheme) {
+
+            setTheme(
+
+                event.matches
+
+                    ? "dark"
+
+                    : "light"
+
+            );
+
+        }
+
+    }
+
+);
+
+
+/* =========================================
+   ENTRANCE ANIMATIONS
+========================================= */
+
+if (
+
+    "IntersectionObserver" in window &&
+
+    !motion.matches
+
+) {
+
+    const revealObserver = new IntersectionObserver(
+
+        entries => {
+
+            entries.forEach(entry => {
+
+                if (entry.isIntersecting) {
+
+                    entry.target.classList.add(
+
+                        "enter-view"
+
+                    );
+
+                    revealObserver.unobserve(
+
+                        entry.target
+
+                    );
+
+                }
+
+            });
+
+        },
+
+        {
+            threshold: .08
+        }
+
+    );
+
+    document.querySelectorAll(
+
+        ".hero-copy, " +
+
+        ".hero-visual, " +
+
+        ".section-heading, " +
+
+        ".panel, " +
+
+        ".technical-group, " +
+
+        ".project-card"
+
+    ).forEach(element => {
+
+        revealObserver.observe(element);
+
+    });
+
 }
 
-/* Back to top and current year */
-const backToTop = document.getElementById("backToTop");
-function updateBackToTop() { backToTop.classList.toggle("show", window.scrollY > 450); }
-window.addEventListener("scroll", updateBackToTop, { passive: true });
-updateBackToTop();
-backToTop.addEventListener("click", () => {
-  window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-});
-document.getElementById("currentYear").textContent = new Date().getFullYear();
+
+/* =========================================
+   PROFILE PICTURE
+========================================= */
+
+const portrait = $("profilePhoto");
+
+if (portrait) {
+
+    const frame = portrait.closest(
+        ".portrait-frame"
+    );
+
+    function updatePortrait() {
+
+        frame?.classList.toggle(
+
+            "image-missing",
+
+            !portrait.naturalWidth
+
+        );
+
+    }
+
+    portrait.addEventListener(
+
+        "load",
+
+        updatePortrait
+
+    );
+
+    portrait.addEventListener(
+
+        "error",
+
+        updatePortrait
+
+    );
+
+    if (portrait.complete) {
+
+        updatePortrait();
+
+    }
+
+}
+
+
+/* =========================================
+   AUTOMATIC FOOTER YEAR
+========================================= */
+
+if ($("currentYear")) {
+
+    $("currentYear").textContent =
+        new Date().getFullYear();
+
+}
+
+
+/* =========================================
+   FINISH INITIALIZATION
+========================================= */
+
+requestAnimationFrame(
+
+    hideLoader
+
+);
